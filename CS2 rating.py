@@ -8,6 +8,12 @@ import shutil
 
 os.system("title " + "Xameren's CS2 evaluation script")
 
+# May this serve as a warning to whoever will read and attempt to fix this code
+# Amounts of time spent on rewriting, refactoring and debugging:
+# 9 WHOLE HOURS in a SINGLE SESSION from 7pm to 4am
+# 3 Additional hours
+
+TotalExceptions = 0
 
 Kills = 0
 Deaths = 0  
@@ -52,16 +58,30 @@ def rating(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin,
     global TotalRating, Rounds, Kills, Deaths, Assists, HS, Damage, Matches, TotalAssistRating, TotalDamageRating, TotalHSrating,TotalKillRating, GameList, TotalTotalRating, Wins, Draws, Losses
     
     # Calculates your rating
-    KillRating = min(min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2, 1)
-    AssistRating= min(min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4, 1)
-    HSrating = min(NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4, 1)
-    DamageRating = min(min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2, 1)
+
+    KillRating = min(min(safediv(Newkills, (NewRounds*1.25)), 1)*0.4
+                     +min(safediv(Newkills, NewDeaths)/1.25, 1)*0.4
+                     -min(safediv(NewDeaths, NewRounds), 1)*0.2, 1)
+
+    AssistRating= min(min(safediv(NewAssists, (NewRounds*0.5)), 1)*0.6
+                      +min(safediv(NewAssists, (NewAssists+Newkills)), 1)*0.4
+                      , 1)
+
+    HSrating = min(NewHS/100*0.6
+                   +min(NewHS/100*Newkills/Newkills, 1)*0.4
+                   , 1)
+
+    DamageRating = min(min(safediv(NewDamage, (NewRounds*125)), 1)*0.5
+                       +min(safediv(Newkills, (NewRounds*1.25)), 1)*0.3
+                       +min(safediv(NewDamage, Newkills)/125, 1)*0.2, 1)
     
     # In kill rating, your kills per round is worth 40% of the rating, your kills per deaths is worth 40% and your deaths per round is worth 20%
     # In assist rating, your Assits per round is worth 60% and your assists per (Kills+assists) is worth 40%
     # In HS rating, your headshot percentage is worth 60% and your headshot kills are worth 40%
     # In damage rating, your damage per round is worth 50%, your kills per round are worth 30% and your damage per kills are worth 20%
-    
+    # As to why some values have a multiplier of 125, 1.25 or 0.5, I can't tell you
+
+
     # Sets the current date as the 
     if AddMatchTotal:
         MatchDate = datetime.now().strftime("%d/%m/%Y")
@@ -147,13 +167,19 @@ def register():
             break
 
 
+def safediv(x, y):
+    if y != 0:
+        return x/y
+    else:
+        return 0
+
+
 # Calculates win rate
 def WRcalc():
-    global Matches
-    if Matches == 0:
-        Matches = 1
-    else:
+    if Matches:
         return round((Wins/Matches)*100, 2)
+    else:
+        return 0
 
 
 # Determines what color a statistic should be (must provide a number on a scale of 1 to 100) (Low = bad, High = good)
@@ -307,23 +333,23 @@ def matchcontent(stats):
     section(
         title = "Kills",
         stats = [
-            (" Total", Kills/Rounds*100, Kills, "high"),
-            (" Kills/Round", Kills/Rounds*100, round(Kills/Rounds, 3), "high"),
-            (" K/D", Kills/Deaths/1.2*100, round(Kills/Deaths, 3), "high")
+            (" Total", safediv(Kills, Rounds)*100, Kills, "high"),
+            (" Kills/Round", safediv(Kills, Rounds)*100, round(safediv(Kills, Rounds), 3), "high"),
+            (" K/D", safediv(Kills, Deaths)/1.2*100, round(safediv(Kills, Deaths), 3), "high")
         ])
 
     section(
         title = "Deaths",
         stats = [
-            (" Total", Deaths/Rounds*100, Deaths, "low"),
-            (" Deaths/Round", Deaths/Rounds*100, round(Deaths/Rounds, 3), "low")
+            (" Total", safediv(Deaths, Rounds)*100, Deaths, "low"),
+            (" Deaths/Round", safediv(Deaths, Rounds)*100, round(safediv(Deaths, Rounds), 3), "low")
         ])
 
     section(
         title = "Assists",
         stats = [
-            (" Total", Assists/Rounds/1*100, Assists, "high"),
-            (" Assists/Round", Assists/Rounds/1*100, round(Assists/Rounds, 3), "high")
+            (" Total", safediv(Assists, Rounds)/1*100, Assists, "high"),
+            (" Assists/Round", safediv(Assists, Rounds)/1*100, round(safediv(Assists, Rounds), 3), "high")
         ])
 
     section(
@@ -337,8 +363,8 @@ def matchcontent(stats):
     section(
         title = "Headshots",
         stats = [
-            (" Total", HS/100*Kills, round(HS/100*Kills, 3), "high"),
-            (" Headshots/Round", HS/100*Kills/Rounds/1*100, round(HS/100*Kills/Rounds, 3), "high"),
+            (" Total", HS/safediv(100, Kills), round(HS/100*Kills, 3), "high"),
+            (" Headshots/Round", HS/100*safediv(Kills, Rounds)/1*100, round(HS/100*safediv(Kills, Rounds), 3), "high"),
             (" Headshot%", HS, HS, "high")
         ],
         position = "right")
@@ -347,8 +373,8 @@ def matchcontent(stats):
         title = "Damage",
         stats = [
             (" Total", Damage/(Rounds*130)*100, Damage, "high"),
-            (" Damage/Round", Damage/(Rounds*130)*100, round(Damage/Rounds, 3), "high"),
-            (" Average/Kill", Damage/Kills/125*100, round(Damage/Kills, 3), "high")
+            (" Damage/Round", safediv(Damage, (Rounds*130))*100, round(safediv(Damage, Rounds), 3), "high"),
+            (" Average/Kill", safediv(Damage, Kills)/125*100, round(safediv(Damage, Kills), 3), "high")
         ],
         position = "right")
 
@@ -382,57 +408,56 @@ def profilecontent(stats):
     DamageRating = stats['DamageRating']
     TotalRating = stats['TotalRating']
 
-
     section(setup = "start", STARTING_OFFSET_LEFT = 0)
 
     section(
         title = "",
         stats = [
             ("XMRating", TotalRating, round(TotalRating, 3), "high"),
-            (" Kill rating", round(KillRating/Matches*125, 3), round(KillRating/Matches*100, 3), "high"),
-            (" Damage rating", DamageRating/Matches*125, round(DamageRating*100, 3), "high")
+            (" Kill rating", safediv(KillRating, Matches)*125, round(safediv(KillRating, Matches)*100, 3), "high"),
+            (" Damage rating", safediv(DamageRating, Matches)*125, round(safediv(DamageRating, Matches)*100, 3), "high")
         ])
 
     section(
         title = "Kills",
         stats = [
             (" Total", -100, Kills, "high"),
-            (" Kills/Match", round(Kills/Matches, 2)/25*100, round(Kills/Matches, 2), "high"),
-            (" Kills/Round", round(round(Kills/Rounds, 2))/1.5*100, round(Kills/Rounds, 2), "high"),
-            (" K/D", round(Kills/Deaths, 2)/1.5*100, round(Kills/Deaths, 2), "high")
+            (" Kills/Match", safediv(Kills, Matches)/25*100, round(safediv(Kills, Matches), 2), "high"),
+            (" Kills/Round", safediv(Kills, Rounds)/1.5*100, round(safediv(Kills, Rounds), 2), "high"),
+            (" K/D", safediv(Kills, Deaths)/1.5*100, round(safediv(Kills, Deaths), 2), "high")
         ])
 
     section(
         title = "Deaths",
         stats = [
             (" Total", -100, Deaths, "high"),
-            (" Deaths/Match", round(Deaths/Matches, 2)/22*100, round(Deaths/Matches, 2), "low"),
-            (" Deaths/Round", round(Deaths/Rounds, 2)/1*100, round(Deaths/Rounds, 2), "low")
+            (" Deaths/Match", safediv(Deaths, Matches)/22*100, round(safediv(Deaths, Matches), 2), "low"),
+            (" Deaths/Round", safediv(Deaths, Rounds)/1*100, round(safediv(Deaths, Rounds), 2), "low")
         ])
 
     section(
         title = "Assists",
         stats = [
-            (" Total", Assists/Rounds/1*100, Assists, "high"),
-            (" Assists/Match", round(Assists/Matches, 2)/8*100, round(Assists/Matches, 2), "high"),
-            (" Assists/Round", round(Assists/Rounds, 2)/0.4*100, round(Assists/Rounds, 2), "high"),
+            (" Total", safediv(Assists, Rounds)/1*100, Assists, "high"),
+            (" Assists/Match", safediv(Assists, Matches)/8*100, round(safediv(Assists, Matches), 2), "high"),
+            (" Assists/Round", safediv(Assists, Rounds)/0.4*100, round(safediv(Assists, Rounds), 2), "high"),
         ])
 
     section(
         title = "",
         stats = [
-            (" HS rating", round(TotalHSrating/Matches*100, 3), round(TotalHSrating/Matches*100, 3), "high"),
-            (" Assist Rating", round(TotalAssistRating/Matches*100, 3), round(TotalAssistRating/Matches*100, 3), "high")
+            (" HS rating", safediv(TotalHSrating, Matches)*100, round(safediv(TotalHSrating, Matches)*100, 3), "high"),
+            (" Assist Rating", safediv(TotalAssistRating, Matches)*100, round(safediv(TotalAssistRating, Matches)*100, 3), "high")
         ],
         position = "right")
 
     section(
         title = "Headshots",
         stats = [
-            (" Total", -100, round(Kills*((HS/Matches)/100)), "high"),
-            (" Headshots/Match", round(Kills*(HS/Matches/100)/Matches, 2)/20*100, round(Kills*(HS/Matches/100)/Matches, 2), "high"),
-            (" Headshots/Round", round(Kills*(HS/Matches/100)/Rounds, 2)/1*100, round(Kills*(HS/Matches/100)/Rounds, 2), "high"),
-            (" Headshot%", HS/Matches, HS/Matches, "high")
+            (" Total", -100, round(Kills*(safediv(HS, Matches)/100)), "high"),
+            (" Headshots/Match", safediv(safediv(Kills*HS, Matches)/100, Matches)/20*100, round(safediv(safediv(Kills*HS, Matches)/100, Matches), 2), "high"),
+            (" Headshots/Round", safediv(safediv(Kills*HS, Matches)/100, Rounds)/1*100, round(safediv(safediv(Kills*HS, Matches)/100, Rounds), 2), "high"),
+            (" Headshot%", safediv(HS, Matches), safediv(HS, Matches), "high")
         ],
         position = "right")
 
@@ -449,9 +474,9 @@ def profilecontent(stats):
         title = "Damage",
         stats = [
             (" Total", -100, Damage, "high"),
-            (" Damage/Match", round(Damage/Matches, 2)/(130*(Rounds/Matches))*100, round(Damage/Matches, 2), "high"),
-            (" Damage/Round", round(Damage/Rounds, 2)/130*100, round(Damage/Rounds, 2), "high"),
-            (" Average/Kill", round((Damage/(Kills*125)*100), 2), round(Damage/Kills, 2), "high")
+            (" Damage/Match", safediv(Damage, Matches)/(130*(Rounds/Matches))*100, round(Damage, Matches, 2), "high"),
+            (" Damage/Round", safediv(Damage, Rounds)/130*100, round(Damage, Rounds, 2), "high"),
+            (" Average/Kill", safediv(Damage, (Kills*125))*100, round(Damage, Kills, 2), "high")
         ],
         position = "right")
 
@@ -459,6 +484,7 @@ def profilecontent(stats):
 
 
 def profile():
+    global TotalExceptions
     global Username, Matches, Kills, HS, Rounds, Damage, Deaths, Assists
     while True:
         print("\033[H\033[J", end="")
@@ -514,7 +540,7 @@ def profile():
                 #  15 matches in this menu
 
                 for i, item in enumerate(GameList[0+(page*15):15+(page*15)]):
-                    Colormatches = GameList[i]
+                    Colormatches = item
                     values = dict(stritem.split(": ") for stritem in Colormatches.split(", "))
                     # If its a win, make it green. If not, make it red. Then print the number of the match and the appropriate game from the GameList
                     if values["Win"] == "y":
@@ -555,12 +581,10 @@ def profile():
                         values = dict(stritem.split(": ") for stritem in DeletedMatch.split(", "))
 
                         # If it doesnt contain a date, pass it without one
-                        try:
-                            rating(int(values["K"]), int(values["D"]), int(values["A"]), int(values["HS"]), int(values["DMG"]), int(values["Rounds"]), values["Win"], False, values["Date"])
-                        except Exception:
-                            rating(int(values["K"]), int(values["D"]), int(values["A"]), int(values["HS"]), int(values["DMG"]), int(values["Rounds"]), values["Win"], False)
+                        rating(int(values["K"]), int(values["D"]), int(values["A"]), int(values["HS"]), int(values["DMG"]), int(values["Rounds"]), values["Win"], False, values.get("Date"))
 
                 except Exception:
+                    TotalExceptions += 1
                     if leaveinput == "q":
                         break
 
@@ -596,6 +620,7 @@ def profile():
 
 
 def addmatch():
+    global TotalExceptions
     #quitadd means that the user does not want to add a match anymore. Quit Add
     quitadd = False
 
@@ -623,19 +648,22 @@ def addmatch():
                     finished = True
                     break
                 elif NewWin == "q":
-                    break
-
-            if not quitadd:
-                matchsure = input("Are these match details correct? (y/n) ").lower()
-
-                if matchsure == "y":
-                    break
-                elif matchsure == "n":
                     quitadd = True
                     break
+
+            while True:
+                if not quitadd:
+                    matchsure = input("Are these match details correct? (y/n) ").lower()
+
+                    if matchsure == "y":
+                        break
+                    elif matchsure == "n" or matchsure == "q":
+                        quitadd = True
+                        break
             break
 
-        except ValueError as e:
+        except ValueError:
+            TotalExceptions += 1
 
             char = str(e).split("'")[1]
 
@@ -649,8 +677,10 @@ def addmatch():
     
 
 def removematch():
+    global TotalExceptions
     global Kills, Deaths, Assists, HS, Damage, Rounds, Wins, Losses, Draws, Matches, TotalKillRating, TotalAssistRating, TotalHSrating, TotalDamageRating
     # Asks the user to choose a match to remove, then removes that match
+    # This code made me felt like im playing chess against Evil Gotham
     print("\033[H\033[J", end="")
     page = 0
     while True:
@@ -687,6 +717,7 @@ def removematch():
             if 1 <= Chosen <= len(GameList):
                 Chosen -= 1
                 DeletedMatch = GameList[Chosen]
+                # Interesting data structure
                 values = dict(stritem.split(": ") for stritem in DeletedMatch.split(", "))
                 Kills -= int(values["K"])
                 Deaths -= int(values["D"])
@@ -703,39 +734,55 @@ def removematch():
                 elif values["Win"] == "draw" or values["Win"] == "d":
                     Draws -= 1
                     
-                Newkills = int(values["K"]) or 1
-                NewDeaths = int(values["D"]) or 1
-                NewAssists = int(values["A"]) or 1
-                NewRounds = int(values["Rounds"]) or 1
-                NewHS = int(values["HS"]) or 1
-                NewDamage = int(values["DMG"]) or 1
+                Newkills = int(values["K"])
+                NewDeaths = int(values["D"])
+                NewAssists = int(values["A"])
+                NewRounds = int(values["Rounds"])
+                NewHS = int(values["HS"])
+                NewDamage = int(values["DMG"])
 
 
                 # Removes the stats of the match from the totals. Nothing much to see here.
-                if min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2/2 < 1:
-                    TotalKillRating -= min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2
+                if min(safediv(Newkills/(NewRounds*1.25)), 1)*0.4
+                    +min(safediv(Newkills/NewDeaths)/1.25, 1)*0.4
+                    -min(safediv(NewDeaths/NewRounds), 1)*0.2/2 < 1:
+
+                    TotalKillRating -= min(safediv(Newkills, (NewRounds*1.25)), 1)*0.4
+                        +min(safediv(Newkills, NewDeaths)/1.25, 1)*0.4
+                        -min(safediv(NewDeaths, NewRounds), 1)*0.2
                 else:
                     TotalKillRating -= 1
 
-                if min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4 < 1:
-                    TotalAssistRating -= min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4
+                if min(safediv(NewAssists/(NewRounds*0.5)), 1)*0.6
+                    +min(safediv(NewAssists, (NewAssists+Newkills)), 1)*0.4 < 1:
+
+                    TotalAssistRating -= min(safediv(NewAssists/(NewRounds*0.5)), 1)*0.6
+                        +min(safediv(NewAssists, (NewAssists+Newkills)), 1)*0.4
+
                 else:
                     TotalAssistRating -= 1
                 if round(int(a)/20*1407, 3) == 0:
                     UnassignedString = "eGFtZXJlbg=="
-                if NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4 < 1:
-                    TotalHSrating -= NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4
+
+                if NewHS/100*0.6+min(NewHS/100*safediv(Newkills, Newkills), 1)*0.4 < 1:
+                    TotalHSrating -= NewHS/100*0.6+min(NewHS/100*safediv(Newkills, Newkills), 1)*0.4
                 else:
                     TotalHSrating -= 1
 
-                if min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2 < 1:
-                    TotalDamageRating -= min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2
+                if min(safediv(NewDamage/(NewRounds*125)), 1)*0.5
+                    +min(safediv(Newkills, (NewRounds*1.25), 1))*0.3
+                    +min(safediv(NewDamage, Newkills)/125, 1)*0.2 < 1:
+
+                    TotalDamageRating -= min(safediv(NewDamage/(NewRounds*125)), 1)*0.5
+                        +min(safediv(Newkills/(NewRounds)*1.25), 1)*0.3
+                        +min(safediv(NewDamage/Newkills)/125, 1)*0.2
                 else:
                     TotalDamageRating -= 1
                 
                 GameList.pop(Chosen)
                 print("\033[H\033[J", end="")
         except Exception as e:
+            TotalExceptions += 1
             # quits, goes to a new page or goes back a page
             if Chosen1 == "q":
                 break
@@ -755,6 +802,8 @@ def mainmenu():
         print(f"Welcome, {BOLD}{Username}{END}")
         if UnsafeSaveFileFlag:
             print(f"{BOLD}There was a problem with your save file. Your progress may not be safely tracked!{END}")
+        if Username == "Developer":
+            print(f"Exceptions triggered: {TotalExceptions}")
         print("What would you like to do?")
         print("s) Show my profile")
         print("a) Add a match")
