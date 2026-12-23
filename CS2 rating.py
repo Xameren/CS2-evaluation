@@ -3,6 +3,8 @@ import time
 import sys
 import json
 import os
+import math
+import shutil
 
 os.system("title " + "Xameren's CS2 evaluation script")
 
@@ -26,11 +28,12 @@ Wins = 0
 Draws = 0
 Losses = 0
 
-
-
 SaveFile = "Savefile.json"
 GameList = []
+UnsafeSaveFileFlag = False
 
+STARTING_OFFSET_LEFT = 4
+STARTING_OFFSET_RIGHT = 0
 
 # Meant for changing the color of print statements
 # print(f"This text would be normal {RED} This text would be red {END} This text would go back to being normal")
@@ -43,6 +46,7 @@ YELLOW = '\033[93m'
 RED = '\033[91m'
 BOLD = '\033[1m'
 END = '\033[0m'
+
 
 def rating(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin, AddMatchTotal, MatchDate = "N/A"):
     global TotalRating, Rounds, Kills, Deaths, Assists, HS, Damage, Matches, TotalAssistRating, TotalDamageRating, TotalHSrating,TotalKillRating, GameList, TotalTotalRating, Wins, Draws, Losses
@@ -62,7 +66,7 @@ def rating(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin,
     if AddMatchTotal:
         MatchDate = datetime.now().strftime("%d/%m/%Y")
     
-    TotalRating = KillRating*0.3+DamageRating*0.3+HSrating*0.2+AssistRating*0.2
+    TotalRating = KillRating*0.4+DamageRating*0.3+HSrating*0.2+AssistRating*0.1
 
     #This will add the statistics to the profile
     if AddMatchTotal:
@@ -89,236 +93,426 @@ def rating(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin,
         Matches += 1
 
         TotalTotalRating = 0.4*TotalKillRating+0.3*TotalDamageRating+0.2*TotalHSrating+0.1*TotalAssistRating
+
+        # 22.12.26 i DESPISE you xameren from 2024 I HATE you. WHAT IS THIS NAMING SCHEME???
+        # I am working around this. Atleast for now.
         
         #Adds a match to the list of games in the format of K:, D:, A:, HS:, DMG:, Rounds:, Win:, Date:
+
         GameList.insert(0, f"K: {Newkills}, D: {NewDeaths}, A: {NewAssists}, HS: {NewHS}, DMG: {NewDamage}, Rounds: {NewRounds}, Win: {NewWin}, Date: {MatchDate}")
-    matchstats(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin, AssistRating, HSrating, KillRating, DamageRating, TotalRating, MatchDate)
+
+    stats = {
+        "Kills": Newkills,
+        "Deaths": NewDeaths,
+        "Assists": NewAssists,
+        "HS": NewHS,
+        "Damage": NewDamage,
+        "Rounds": NewRounds,
+        "Win": NewWin,
+        "AssistRating": AssistRating,
+        "HSrating": HSrating,
+        "KillRating": KillRating,
+        "DamageRating": DamageRating,
+        "TotalRating": TotalRating,
+        "MatchDate": MatchDate
+        }
+    matchstats(stats)
+
 
 def register():
     global Username, Kills, Deaths, Assists, HS, Damage, Matches, WR
+
     reset = True
     finished = False
+
     while reset:
         print("Welcome to xameren's CS2 evaluation tool")
         print("What's your Username?")
         Username = input("Your Username:")
-        while True:
-            print("\033[H\033[J", end="")
-            print("Do you want to import your stats?")
-            print("You will be prompted to fill your KD, kills, assists, deaths, HS% and damage from your last round (y/n)")
-            fillornot = input("")            
-            print("You can always quit by saying \"q\"")
-            if fillornot.lower() == "y":
-                while True:
-                    
-                    try:
-                        # Get the input, then make it an intiger. If its impossible, check if the user wrote "q". If yes, rerun it. If not, leave.
-                        Ki = De = As = Hs = Da = Ro = Wi = 0
-                        Ki = input("Kills: ")
-                        Ki = int(Ki)
-                        De = input("Deaths: ")
-                        De = int(De)
-                        As = input("Assists: ")
-                        As = int(As)
-                        Hs = input("HS%: ")
-                        Hs = int(Hs)
-                        Da = input("Damage: ")
-                        Da = int(Da)
-                        Ro = input("Rounds: ")
-                        Ro = int(Ro)
-                        while True:
-                            Wi = input("Did you win? (y/d/n)").lower()
-                            if Wi == "y" or Wi == "n" or Wi == "d":
-                                finished = True
-                                break
-                            elif Wi == "q":
-                                break
-                        break
-                    except ValueError:
-                        # If the user wants to quit, exit the while true statement
-                        print(Ki)
-                        if Ki == "q" or De == "q" or As == "q" or Hs == "q" or Da == "q" or Ro == "q" or Wi == "q":
-                            break
-                        print("Please enter valid numbers")
-                    if Wi == "q":
-                        break
-                if finished:
-                    correctregister = input("Is this all correct? (y/N) ").lower()
-                    # if all of this is correct, rate it
-                    if correctregister == "y":
-                        reset = False
-                        rating(Ki, De, As, Hs, Da, Ro, Wi, AddMatchTotal = True)
-                        break
-            # if the user does not want to fill their last round statistics, dont force him
-            elif fillornot.lower() == "n":
-                print("Alright, no problem")
-                reset = False
-                time.sleep(1)
-                break
+
+        print("\033[H\033[J", end="")
+        print("Do you want to import your stats?")
+        print("You will be prompted to fill your KD, kills, assists, deaths, HS% and damage from your last round (y/n)")
+        fillornot = input("")
+
+        if fillornot.lower() == "y":
+            addmatch()
+            reset = False
+
+        # if the user does not want to fill their last round statistics, dont force him
+        elif fillornot.lower() == "n":
+            print("Alright, no problem")
+            reset = False
+            time.sleep(1)
+            break
+
 
 # Calculates win rate
 def WRcalc():
-    if Losses == 0:
-        return 100
+    global Matches
+    if Matches == 0:
+        Matches = 1
     else:
         return round((Wins/Matches)*100, 2)
 
+
 # Determines what color a statistic should be (must provide a number on a scale of 1 to 100) (Low = bad, High = good)
-def Coloring(numbah):
-    if numbah < 33:
-        return RED
-    elif numbah < 66:
-        return YELLOW
-    else:
-        return GREEN
+def Coloring(number):
+    match number:
+        case -100:
+            return END
+        case x if x < 33:
+            return RED
+        case x if x  < 66:
+            return YELLOW
+        case _:
+            return GREEN
     
+
 # Determines what color a statistic should be (must provide a number on a scale of 1 to 100) (Low = good, High = bad)
-def ColoringLow(numbah):
-    if numbah < 33:
-        return GREEN
-    elif numbah < 66:
-        return YELLOW
-    else:
-        return RED
+def ColoringLow(number):
+    match number:
+        case -100:
+            return END
+        case x if x  < 33:
+            return GREEN
+        case x if x  < 66:
+            return YELLOW
+        case _:
+            return RED
     
-def matchstats(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin, AssistRating, HSrating, KillRating, DamageRating, TotalRating, MatchDate = "N/A"):
-    Newkills = int(Newkills)
-    NewDeaths = int(NewDeaths)
-    NewAssists = int(NewAssists)
-    NewHS = int(NewHS)
-    NewDamage = int(NewDamage)
-    NewRounds = int(NewRounds)
-    
-    print("\033[H\033[J", end="")
+
+def resulttext(result):
+    match result:
+        case "y":
+            return f"{GREEN}Won{END}"
+        case "n":
+            return f"{RED}Lost{END}"
+        case _:
+            return "Drawn"
+
+
+def header(stats):
+    Win = stats['Win']
+    Rounds = stats['Rounds']
+    MatchDate = stats['MatchDate'] or "N/A"
+
     print("Match rating")
     print(f" Name: {Username}")
     print(f" Date: {MatchDate}")
-    print(f" Match {f"{GREEN}Won" if NewWin == "y" else f"{RED}Lost" if NewWin == "n" else "Drawn"}{END}")
-    print(f" Rounds: {NewRounds}")
-    spaces = "                                  "
-    #print(f"Coloring()" Statistic: Value
-    # Coloring is for getting the appropriate color to the value of the statistic
-    # The value must be provided as a number from 1-100, like a percentage
-    print()
-    print(f"{Coloring(TotalRating*100)}XMRating: {round(TotalRating*100, 3)}{END}")
-    print(f"{Coloring(HSrating*100)}{spaces}HS rating:    {round(HSrating*100, 3)}{END}")
-    print(f"{Coloring(AssistRating*100)}{spaces}Assist rating {round(AssistRating*100, 3)}{END}")
-    print()
+    print(f" Match {resulttext(Win)}")
+    print(f" Rounds: {Rounds}")
 
-    print(f"{spaces}Headshots:")
-    print(f"{Coloring((NewHS/100*Newkills)/12*100)}{spaces}Total: {round(NewHS/100*Newkills, 3)}{END}")
-    print(f"{Coloring((NewHS/100*Newkills/NewRounds)/1*100)}{spaces}Headshots/Round: {round(NewHS/100*Newkills/NewRounds, 3)}{END}")
-    print(f"{Coloring(NewHS)}{spaces}Headshot%:       {NewHS}{END}")
-    print()
-    print(f"{spaces}Damage:")
-    print(f"{Coloring(NewDamage/(NewRounds*130)*100)}{spaces}Total: {NewDamage}{END}")
-    print(f"{Coloring(NewDamage/(NewRounds*130)*100)}{spaces}Average/Round: {round(NewDamage/NewRounds, 3)}{END}")
-    print(f"{Coloring((NewDamage/Newkills)/125*100)}{spaces}Average/Kill: {round(NewDamage/Newkills, 3)}")
-    print()
-    print("\033[H", end="")
-    print("\n\n\n\n\n")
-    print()
-    print(f"{Coloring(round(KillRating*100, 3))}  Kill rating:   {round(KillRating*100, 3)}{END}")
-    print(f"{Coloring(round(DamageRating*100, 3))}  Damage rating: {round(DamageRating*100, 3)}{END}")
-    print()
-    print(f"Kills:")
-    print(f"{Coloring(Newkills/NewRounds*100)}Total: {Newkills}{END}")
-    print(f"{Coloring(Newkills/NewRounds*100)}Average/Round: {round(Newkills/NewRounds, 3)}{END}")
-    print(f"{Coloring((Newkills/NewDeaths)/1.2*100)}K/D: {round(Newkills/NewDeaths, 3)}{END}")
-    print()
-    print("Deaths:")
-    print(f"{ColoringLow(NewDeaths/NewRounds*100)}Total: {NewDeaths}{END}")
-    print(f"{ColoringLow(NewDeaths/NewRounds*100)}Deats/Round: {round(NewDeaths/NewRounds, 3)}{END}")
-    print()
-    print("Assists:")
-    print(f"{Coloring(NewAssists/NewRounds/1*100)}Total: {NewAssists}{END}")
-    print(f"{Coloring(NewAssists/NewRounds/1*100)}Assists/Round {round(NewAssists/NewRounds, 3)}{END}")
+
+leftsection = ""
+rightsection = ""
+
+
+def section(title = "", stats = {}, position = "left", setup = "", STARTING_OFFSET_LEFT = STARTING_OFFSET_LEFT, STARTING_OFFSET_RIGHT = STARTING_OFFSET_RIGHT):
+    #   This function works by setting it up using section(setup = "start"), then adding data into it, and then finally
+    #   drawing it using section(setup = "draw").
+    #
+    #   Optional values have a star before their name
+    #
+    #  SETUP
+    #  -> start -- prepares data collection
+    #      *STARTING_OFFSET_LEFT
+    #      *STARTING_OFFSET_RIGHT
+    #
+    #  -> draw  -- draws the final screen
+    #
+    #  ADDING DATA
+    #   Title = ""           -- Title of the section
+    #   Stats = (
+    #           Name         -- String showing the name of the stat
+    #           Rating       -- Value determining which color to show. Uses the Coloring/ColoringLow function. -100 = default
+    #           Value        -- Value shown to the user
+    #           colorsetting -- Can either be "low" or "high" / Should high or low numbers be considered "good" (green)?
+    #   )
+    #   *Position -- Can either be "Left" or "Right" / On what side should it render?
+
+    global leftsection, rightsection
+
+    match setup:
+        case "start":
+            leftsection = "\n" * STARTING_OFFSET_LEFT
+            rightsection = "\n" * STARTING_OFFSET_RIGHT
+            return
+
+        case "draw":
+            print(rightsection)
+            print("\033[H", end="")
+            print(leftsection)
+            return
+
+
+    offset = ""
+    if position == "right":
+        offset = " " * 40
+
+
+    intermediary = ""
+
+    intermediary += f"\n {offset} {title} \n"
+
+    for name, rating, value, colorsetting in stats:
+        if colorsetting == "high":
+            color = Coloring(rating)
+        else:
+            color = ColoringLow(rating)
+
+        intermediary += f"{offset} {color} {name} {value} {END} \n"
+
+    match position:
+        case "left":
+            leftsection += intermediary
+        case "right":
+            rightsection += intermediary
+
+
+def matchcontent(stats):
+
+    # Make it more readable
+    Kills = stats['Kills']
+    Deaths = stats['Deaths']
+    Assists = stats['Assists']
+    HS = stats['HS']
+    Damage = stats['Damage']
+    Rounds = stats['Rounds']
+    Win = stats['Win']
+    AssistRating = stats['AssistRating']
+    HSrating = stats['HSrating']
+    KillRating = stats['KillRating']
+    DamageRating = stats['DamageRating']
+    TotalRating = stats['TotalRating']
+    MatchDate = stats['MatchDate'] or "N/A"
+
+    # Avoid division tomfoolery
+    Damage = Damage or 1
+    Rounds = Rounds or 1
+    Deaths = Deaths or 1
+    Kills = Kills or 1
+
+    section(setup = "start")
+
+
+    section(
+        title = "",
+        stats = [
+            ("XMRating", TotalRating*100, round(TotalRating*100, 3), "high"),
+            (" Kill rating", KillRating*100, round(KillRating*100, 3), "high"),
+            (" Damage rating", DamageRating*100, round(DamageRating*100, 3), "high")
+        ])
+
+    section(
+        title = "Kills",
+        stats = [
+            (" Total", Kills/Rounds*100, Kills, "high"),
+            (" Kills/Round", Kills/Rounds*100, round(Kills/Rounds, 3), "high"),
+            (" K/D", Kills/Deaths/1.2*100, round(Kills/Deaths, 3), "high")
+        ])
+
+    section(
+        title = "Deaths",
+        stats = [
+            (" Total", Deaths/Rounds*100, Deaths, "low"),
+            (" Deaths/Round", Deaths/Rounds*100, round(Deaths/Rounds, 3), "low")
+        ])
+
+    section(
+        title = "Assists",
+        stats = [
+            (" Total", Assists/Rounds/1*100, Assists, "high"),
+            (" Assists/Round", Assists/Rounds/1*100, round(Assists/Rounds, 3), "high")
+        ])
+
+    section(
+        title = "",
+        stats = [
+            (" HS rating", HSrating*100, round(HSrating*100, 3), "high"),
+            (" Assist Rating", AssistRating*100, round(AssistRating*100, 3), "high")
+        ],
+        position = "right")
+
+    section(
+        title = "Headshots",
+        stats = [
+            (" Total", HS/100*Kills, round(HS/100*Kills, 3), "high"),
+            (" Headshots/Round", HS/100*Kills/Rounds/1*100, round(HS/100*Kills/Rounds, 3), "high"),
+            (" Headshot%", HS, HS, "high")
+        ],
+        position = "right")
+
+    section(
+        title = "Damage",
+        stats = [
+            (" Total", Damage/(Rounds*130)*100, Damage, "high"),
+            (" Damage/Round", Damage/(Rounds*130)*100, round(Damage/Rounds, 3), "high"),
+            (" Average/Kill", Damage/Kills/125*100, round(Damage/Kills, 3), "high")
+        ],
+        position = "right")
+
+    section(setup = "draw")
+
+
+def footer():
     input("\nPress enter to exit")
+
+
+def matchstats(stats):
+    print("\033[H\033[J", end="")
+    header(stats)
+    matchcontent(stats)
+    footer()
+
+
+def profilecontent(stats):
+
+    Kills = stats['Kills']
+    Deaths = stats['Deaths']
+    Assists = stats['Assists']
+    HS = stats['HS']
+    Damage = stats['Damage']
+    Rounds = stats['Rounds']
+    Wins = stats['Wins']
+    Matches = stats['Matches']
+    AssistRating = stats['AssistRating']
+    HSrating = stats['HSrating']
+    KillRating = stats['KillRating']
+    DamageRating = stats['DamageRating']
+    TotalRating = stats['TotalRating']
+
+
+    section(setup = "start", STARTING_OFFSET_LEFT = 0)
+
+    section(
+        title = "",
+        stats = [
+            ("XMRating", TotalRating, round(TotalRating, 3), "high"),
+            (" Kill rating", round(KillRating/Matches*125, 3), round(KillRating/Matches*100, 3), "high"),
+            (" Damage rating", DamageRating/Matches*125, round(DamageRating*100, 3), "high")
+        ])
+
+    section(
+        title = "Kills",
+        stats = [
+            (" Total", -100, Kills, "high"),
+            (" Kills/Match", round(Kills/Matches, 2)/25*100, round(Kills/Matches, 2), "high"),
+            (" Kills/Round", round(round(Kills/Rounds, 2))/1.5*100, round(Kills/Rounds, 2), "high"),
+            (" K/D", round(Kills/Deaths, 2)/1.5*100, round(Kills/Deaths, 2), "high")
+        ])
+
+    section(
+        title = "Deaths",
+        stats = [
+            (" Total", -100, Deaths, "high"),
+            (" Deaths/Match", round(Deaths/Matches, 2)/22*100, round(Deaths/Matches, 2), "low"),
+            (" Deaths/Round", round(Deaths/Rounds, 2)/1*100, round(Deaths/Rounds, 2), "low")
+        ])
+
+    section(
+        title = "Assists",
+        stats = [
+            (" Total", Assists/Rounds/1*100, Assists, "high"),
+            (" Assists/Match", round(Assists/Matches, 2)/8*100, round(Assists/Matches, 2), "high"),
+            (" Assists/Round", round(Assists/Rounds, 2)/0.4*100, round(Assists/Rounds, 2), "high"),
+        ])
+
+    section(
+        title = "",
+        stats = [
+            (" HS rating", round(TotalHSrating/Matches*100, 3), round(TotalHSrating/Matches*100, 3), "high"),
+            (" Assist Rating", round(TotalAssistRating/Matches*100, 3), round(TotalAssistRating/Matches*100, 3), "high")
+        ],
+        position = "right")
+
+    section(
+        title = "Headshots",
+        stats = [
+            (" Total", -100, round(Kills*((HS/Matches)/100)), "high"),
+            (" Headshots/Match", round(Kills*(HS/Matches/100)/Matches, 2)/20*100, round(Kills*(HS/Matches/100)/Matches, 2), "high"),
+            (" Headshots/Round", round(Kills*(HS/Matches/100)/Rounds, 2)/1*100, round(Kills*(HS/Matches/100)/Rounds, 2), "high"),
+            (" Headshot%", HS/Matches, HS/Matches, "high")
+        ],
+        position = "right")
+
+    section(
+        title = "Games",
+        stats = [
+            (" Matches", -100, Matches, "high"),
+            (" Wins", -100, Wins, "high"),
+            (" WR%", WRcalc()/75*100, WRcalc(), "high")
+        ],
+        position = "right")
+
+    section(
+        title = "Damage",
+        stats = [
+            (" Total", -100, Damage, "high"),
+            (" Damage/Match", round(Damage/Matches, 2)/(130*(Rounds/Matches))*100, round(Damage/Matches, 2), "high"),
+            (" Damage/Round", round(Damage/Rounds, 2)/130*100, round(Damage/Rounds, 2), "high"),
+            (" Average/Kill", round((Damage/(Kills*125)*100), 2), round(Damage/Kills, 2), "high")
+        ],
+        position = "right")
+
+    section(setup = "draw")
 
 
 def profile():
     global Username, Matches, Kills, HS, Rounds, Damage, Deaths, Assists
     while True:
-
         print("\033[H\033[J", end="")
-        print(f"Name: {Username}")
-        print()
-        try:
-            TotalTotalRating = round(0.4*(round(TotalKillRating/Matches*100, 3))+0.3*(round(TotalDamageRating/Matches*100, 3))+0.2*(round(TotalHSrating/Matches*100, 3))+0.1*(round(TotalAssistRating/Matches*100, 3)), 3)
-            print("\033[H\033[J", end="")
-            print(f"Name: {Username}")
-            print()
-            print(f"{Coloring(TotalTotalRating)}XMRating: {TotalTotalRating}{END}")
-            print(f"\n\n\n\n\n\n\n\n\n\n                                                      Draws:   {Draws} \n                                                      Matches: {Matches}")
-            spaces = "                                  "
-            print("\033[H", end="")
-            print(f"Name: {Username}")
-            print()
-            print(f"{Coloring(TotalTotalRating)}XMRating: {TotalTotalRating}{END}")
-            print(f"{Coloring(round(TotalHSrating/Matches*100, 3))}                              HS rating:     {round(TotalHSrating/Matches*100, 3)}{END}")
-            print(f"{Coloring(round(TotalAssistRating/Matches*100, 3))}                              Assist rating: {round(TotalAssistRating/Matches*100, 3)}{END}")
-            print("")
-            print(f"{spaces}Headshots:")
-            print(f"{spaces}  Total:          {round(Kills*((HS/Matches)/100), 0)}")
-            print(f"{Coloring(round(Kills*(HS/Matches/100)/Matches, 2)/20*100)}{spaces}  Average/Match:  {round(Kills*(HS/Matches/100)/Matches, 2)}{END}")
-            print(f"{Coloring(round(Kills*(HS/Matches/100)/Rounds, 2)/1*100)}{spaces}  Average/Round:  {round(Kills*(HS/Matches/100)/Rounds, 2)}{END}")
-            print(f"{Coloring(round(HS/Matches))}{spaces}  Average%:       {round(HS/Matches)}%{END}")
-            print()
-            print(f"{spaces}Games:")
-            print(f"{spaces}  Wins:   {Wins}") 
-            print(f"{Coloring(WRcalc()/75*100)}{spaces}  WR%:    {WRcalc()}%{END}") 
-            print(f"{spaces}  Rounds: {Rounds}")
-            print("\n")
-            print(f"{spaces}Damage:")
-            print(f"{spaces}  Total:          {Damage}") 
-            print(f"{Coloring(round(Damage/Matches, 2)/(130*(Rounds/Matches))*100)}{spaces}  Average/Match:  {round(Damage/Matches, 2)}{END}") 
-            print(f"{Coloring(round(Damage/Rounds, 2)/130*100)}{spaces}  Average/Round:  {round(Damage/Rounds, 2)}{END}")  
-            print(f"{Coloring(round((Damage/(Kills*125)*100), 2))}{spaces}  Average/Kill:  {round(Damage/Kills, 2)}{END}") 
 
-            print("\033[H", end="")
+        if Matches > 0:
+            TotalTotalRating = round(0.4*(round(TotalKillRating/Matches*100, 3))+0.3*(round(TotalDamageRating/Matches*100, 3))+0.2*(round(TotalHSrating/Matches*100, 3))+0.1*(round(TotalAssistRating/Matches*100, 3)), 3)
+
+            stats = {
+                "Kills": Kills,
+                "Deaths": Deaths,
+                "Assists": Assists,
+                "HS": HS,
+                "Damage": Damage,
+                "Rounds": Rounds,
+                "Matches": Matches,
+                "Wins": Wins,
+                "AssistRating": TotalAssistRating,
+                "HSrating": TotalHSrating,
+                "KillRating": TotalKillRating,
+                "DamageRating": TotalDamageRating,
+                "TotalRating": TotalTotalRating
+                }
+
             print(f"Name: {Username}")
-            print()
-            print(f"{Coloring(TotalTotalRating)}XMRating: {TotalTotalRating}{END}")
-            print(f"{Coloring(round(TotalKillRating/Matches*100, 3))}  Kill rating:   {round(TotalKillRating/Matches*100, 3)}{END}")
-            print(f"{Coloring(round(TotalDamageRating/Matches*100, 3))}  Damage rating: {round(TotalDamageRating/Matches*100, 3)}{END}")
-            print("")
-            print(f"Kills:")
-            print(f"  Total:         {Kills}")
-            print(f"  {Coloring(round(Kills/Matches, 2)/25*100)}Average/Match: {round(Kills/Matches, 2)}{END}")
-            print(f"  {Coloring(round(round(Kills/Rounds, 2))/1.5*100)}Average/Round: {round(Kills/Rounds, 2)}{END}")
-            print(f"  {Coloring(round(Kills/Deaths, 2)/1.5*100)}K/D:           {round(Kills/Deaths, 2)}{END}")
-            print()
-            print(f"Deaths:")
-            print(f"  Total:   {Deaths}") 
-            print(f"  {ColoringLow(round(Deaths/Matches, 2)/22*100)}Average/Match: {round(Deaths/Matches, 2)}{END}") 
-            print(f"  {ColoringLow(round(Deaths/Rounds, 2)/1*100)}Average/Round: {round(Deaths/Rounds, 2)}{END}") 
-            print("\n")
-            print(f"Assists:")
-            print(f"  Total:   {Assists}")
-            print(f"  {Coloring(round(Assists/Matches, 2)/8*100)}Average/Match: {round(Assists/Matches, 2)}{END}")
-            print(f"  {Coloring(round(Assists/Rounds, 2)/0.4*100)}Average/Round: {round(Assists/Rounds, 2)}{END}")
-            print("\n")
-        # This gets printed if the user has not provided any matches yet
-        except Exception:
-            print("There are no stats for this script to judge you... yet.\n")
+
+            profilecontent(stats)
+        else:
+            print("You do not have any matches yet! Please import matches in the main menu. \n")
+
+
+
         print("c) Change username")
         print("r) Recent matches")
         print("q) Back to the main menu")
         inputprofile = input().lower()
+
         # Changes the username
         if inputprofile == "c":
             newuser = input("Your new Username will be: ")
             Username = newuser
+
         elif inputprofile == "xamseccod":
             print("eGFtZXJlbiBtYWRlIHRoaXM=")
+
         # Shows the list of recently played matches
         elif inputprofile == "r":
             page = 0
+
             while True:
                 print("\033[H\033[J", end="")
                 print("Recent matches\n")
                 # Shows a list of 15 matches. This is multiplied by the variable "page" to allow the user to see more than
                 #  15 matches in this menu
+
                 for i, item in enumerate(GameList[0+(page*15):15+(page*15)]):
                     Colormatches = GameList[i]
                     values = dict(stritem.split(": ") for stritem in Colormatches.split(", "))
@@ -332,32 +526,34 @@ def profile():
 
 
                 print(f"\n1 - {len(GameList)}) to view a match")
+
                 # If the GameList contains more than 16 matches
                 if len(GameList) > 15:
                     # Shows you the number of matches youre viewing and the total number of matches
                     # if = "Showing 16 - 30 out of 45 matches"
                     # else = "Showing 31 - 45 out of 45 matches"
+
                     if page*15+15 < len(GameList):
                         print(f"\nShowing {page*15+1} - {page*15+15} out of {len(GameList)} matches\n")
                     else:
                         print(f"\nShowing {page*15+1} - {len(GameList)} out of {len(GameList)} matches\n")
+
                     print("b) Previous page\nn) Next page")
 
-                
                 print("h) Help")
                 print("q) Back to menu")
-
 
                 leaveinput = input()
 
                 try:
-                    
                     # Finds the match youre looking at, translates it to the correct format, and then rates it
                     Getstats = int(leaveinput)
+
                     if 1 <= Getstats <= len(GameList):
                         Getstats -= 1
                         DeletedMatch = GameList[Getstats]
                         values = dict(stritem.split(": ") for stritem in DeletedMatch.split(", "))
+
                         # If it doesnt contain a date, pass it without one
                         try:
                             rating(int(values["K"]), int(values["D"]), int(values["A"]), int(values["HS"]), int(values["DMG"]), int(values["Rounds"]), values["Win"], False, values["Date"])
@@ -367,18 +563,21 @@ def profile():
                 except Exception:
                     if leaveinput == "q":
                         break
+
                     # Go to the next menu if its possible
                     elif leaveinput == "n":
                         if len(GameList) > page*15+15:
                             page += 1
                         else:
                             print("This is the last page.")
+
                     # Go to the last menu if its possible
                     elif leaveinput == "b":
                         if 0+(page*15) > 0:
                             page -= 1
                         else:
                             print("This is the first page.")
+
                     # Show the help menu
                     if leaveinput == "h":
                         print("\033[H\033[J", end="")
@@ -391,53 +590,62 @@ def profile():
                         print(" Win - If you won (y), lost (n), or drawn (d)")
                         print("Enter anything to exit")
                         input()
+
         elif inputprofile == "q":
             break
+
 
 def addmatch():
     #quitadd means that the user does not want to add a match anymore. Quit Add
     quitadd = False
+
     while not quitadd:
         # Asks the user for statistics, adds a match to the game list and then shows a rating screen
         print("\033[H\033[J", end="")
         print("Adding a match")
         print("Please put in your statistics of the match")
         print("Or say \"q\" to exit")
+
+        NewKills = NewDeaths = NewAssists = NewHS = NewDamage = NewRounds = NewWin = 0
+
         try:
-            Newkills = NewDeaths = NewAssists = NewHS = NewDamage = NewRounds = 0
-            Newkills = input("Kills: ")
-            Newkills = int(Newkills)
-            NewDeaths = input("Deaths: ")
-            NewDeaths = int(NewDeaths)
-            NewAssists = input("Assists: ")
-            NewAssists = int(NewAssists)
-            NewHS = input("HS%: ")
-            NewHS = int(NewHS)
-            NewDamage = input("Damage: ")
-            NewDamage = int(NewDamage)
-            NewRounds = input("Rounds: ")
-            NewRounds = int(NewRounds)
+            NewKills = int(input("Kills: "))
+            NewDeaths = int(input("Deaths: "))
+            NewAssists = int(input("Assists: "))
+            NewHS = int(input("HS%: "))
+            NewDamage = int(input("Damage: "))
+            NewRounds = int(input("Rounds: "))
+
             while True:
-                WINyn = input("Did you win? (y/d/n) ").lower()
-                if WINyn == "n" or WINyn == "y" or WINyn == "d":
-                    NewWin = WINyn
+                NewWin = input("Did you win? (y/d/n)").lower()
+
+                if NewWin in ["y", "d", "n"]:
+                    finished = True
                     break
-                if WINyn == "q":
-                    quitadd = True
+                elif NewWin == "q":
+                    break
+
             if not quitadd:
-                matchsure = input("Is this all correct? (y/n) ").lower()
+                matchsure = input("Are these match details correct? (y/n) ").lower()
+
                 if matchsure == "y":
                     break
                 elif matchsure == "n":
                     quitadd = True
                     break
-        except ValueError:
+            break
+
+        except ValueError as e:
+
+            char = str(e).split("'")[1]
+
             # Stop if the user wants to leave
-            if Newkills == "q" or NewDeaths == "q" or NewAssists == "q" or NewHS == "q" or NewDamage == "q" or NewRounds == "q":
+            if char == "q":
                 quitadd = True
-            print("Please only provide a number")
+
+
     if not quitadd:
-        rating(Newkills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin, True)
+        rating(NewKills, NewDeaths, NewAssists, NewHS, NewDamage, NewRounds, NewWin, True)
     
 
 def removematch():
@@ -452,7 +660,7 @@ def removematch():
         #  15 matches in this menu
         for i, item in enumerate(GameList[0+(page*15):15+(page*15)]):
             
-            Colormatches = GameList[i]
+            Colormatches = item
             values = dict(stritem.split(": ") for stritem in Colormatches.split(", "))
             if values["Win"] == "y":
                 print(f" {GREEN}Match {int(i)+(page*15)+1} - {item}{END}")
@@ -495,43 +703,33 @@ def removematch():
                 elif values["Win"] == "draw" or values["Win"] == "d":
                     Draws -= 1
                     
-                    """
-                    
-                    
-    KillRating = min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2
-    AssistRating= min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4
-    HSrating = NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4
-    DamageRating = min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2
-
-
-                    """
-                Newkills = int(values["K"])
-                NewDeaths = int(values["D"])
-                NewAssists = int(values["A"])
-                NewRounds = int(values["Rounds"])
-                NewHS = int(values["HS"])
-                NewDamage = int(values["DMG"])
+                Newkills = int(values["K"]) or 1
+                NewDeaths = int(values["D"]) or 1
+                NewAssists = int(values["A"]) or 1
+                NewRounds = int(values["Rounds"]) or 1
+                NewHS = int(values["HS"]) or 1
+                NewDamage = int(values["DMG"]) or 1
 
 
                 # Removes the stats of the match from the totals. Nothing much to see here.
-                if round(round(min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2, 3)/2, 3) < 1:
-                    TotalKillRating -= round(min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2, 3)
+                if min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2/2 < 1:
+                    TotalKillRating -= min(Newkills/(NewRounds*1.25), 1)*0.4+min((Newkills/NewDeaths)/1.25, 1)*0.4-min(NewDeaths/NewRounds, 1)*0.2
                 else:
                     TotalKillRating -= 1
 
-                if round(min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4, 3) < 1:
-                    TotalAssistRating -= round(min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4, 3)
+                if min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4 < 1:
+                    TotalAssistRating -= min(NewAssists/(NewRounds*0.5), 1)*0.6+min(NewAssists/(NewAssists+Newkills), 1)*0.4
                 else:
                     TotalAssistRating -= 1
                 if round(int(a)/20*1407, 3) == 0:
                     UnassignedString = "eGFtZXJlbg=="
-                if round(NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4, 3) < 1:
-                    TotalHSrating -= round(NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4, 3)
+                if NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4 < 1:
+                    TotalHSrating -= NewHS/100*0.6+min(NewHS/100*Newkills/Newkills, 1)*0.4
                 else:
                     TotalHSrating -= 1
 
-                if round(min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2, 3) < 1:
-                    TotalDamageRating -= round(min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2, 3)
+                if min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2 < 1:
+                    TotalDamageRating -= min(NewDamage/(NewRounds*125), 1)*0.5+min(Newkills/(NewRounds*1.25), 1)*0.3+min(NewDamage/Newkills/125, 1)*0.2
                 else:
                     TotalDamageRating -= 1
                 
@@ -547,18 +745,25 @@ def removematch():
             elif Chosen1 == "b":
                 if 0+(page*15) > 0:
                     page -= 1
+
+
 def mainmenu():
     while True:
         # Saves and shows the main menu
         save()
         print("\033[H\033[J", end="")
         print(f"Welcome, {BOLD}{Username}{END}")
+        if UnsafeSaveFileFlag:
+            print(f"{BOLD}There was a problem with your save file. Your progress may not be safely tracked!{END}")
         print("What would you like to do?")
         print("s) Show my profile")
         print("a) Add a match")
         print("r) Remove a match")
         print("q) Quit")
-        inputmenu = input("Your choise: ").lower()
+
+
+        inputmenu = input("Your Choice: ").lower()
+
         if inputmenu == "s":
             profile()
         if inputmenu == "a":
@@ -568,12 +773,13 @@ def mainmenu():
         elif inputmenu == "q":
             sys.exit()
 
-def load():
+
+def load(SaveFile = SaveFile):
     global Username, GameList, Kills, Deaths, Assists, HS, WR, Damage, TotalTotalRating, TotalKillRating, TotalAssistRating, TotalHSrating, TotalDamageRating, Rounds, Matches, Wins, Draws, Losses
     if os.path.exists(SaveFile):
         try:
             # Loads all the appropriate variables from the save file
-            print("Saving..")
+            print("Loading..")
             with open(SaveFile, 'r') as file:
                 GameState = json.load(file)
                 Username = GameState["Username"]
@@ -594,13 +800,16 @@ def load():
                 Draws = GameState["Draws"]
                 Losses = GameState["Losses"]
                 GameList = GameState["GameList"]
-            print("Saved!")
+            print("Loaded!")
+            return True
         except Exception as e:
-            print(f"Error - {e}")
-            time.sleep(0.25)
+            print(f"Error while loading save - {e}")
+            time.sleep(0.5)
+            return False
             
+
 def save():
-    global Username, GameList, Kills, Deaths, Assists, HS, WR, Damage, TotalTotalRating, TotalKillRating, TotalAssistRating, TotalHSrating, TotalDamageRating, Rounds, Matches, Wins, Draws, Losses
+    global UnsafeSaveFileFlag
     # Saves all the appropriate variables to the save file
     GameState = {
         "Username": Username,
@@ -623,16 +832,74 @@ def save():
         "GameList": GameList
     }
 
-    with open(SaveFile, 'w') as file:
-        json.dump(GameState, file)
+    temp = SaveFile + ".xmrn.tmp"
+    backup = SaveFile + ".xmrn.backup"
+
+
+    try:
+        with open(temp, 'w') as file:
+            json.dump(GameState, file)
+
+        if os.path.exists(SaveFile):
+            if validatesave(SaveFile):
+                shutil.copy2(SaveFile, backup)
+            else:
+                UnsafeSaveFileFlag = True
+
+        os.replace(temp, SaveFile)
+
+        UnsafeSaveFileFlag = False
+
+    except (OSError, TypeError, ValueError) as e:
+        UnsafeSaveFileFlag = True
+        print(f"Error while saving: {e}")
+
+        if os.path.exists(temp):
+            os.remove(temp)
+
+def validatesave(path):
+    try:
+        with open(path, "r") as file:
+            data = json.load(file)
+
+        requiredkeys = [
+            "Username", "Kills", "Deaths", "Assists",
+            "HS", "WR", "Damage", "TotalTotalRating",
+            "TotalKillRating", "TotalAssistRating",
+            "TotalHSrating", "TotalDamageRating",
+            "Rounds", "Matches", "Wins", "Draws",
+            "Losses", "GameList"
+        ]
+
+        return all(key in data for key in requiredkeys)
+
+    except (OSError, json.JSONDecodeError, TypeError):
+        return False
 
 def start():
+    global Username
+    print("\033[H\033[J", end="")
     # Starts the script. If the save file exists, it loads and puts you to the main menu, else, it prompts you to register
+    backup = SaveFile + ".xmrn.backup"
     if os.path.exists(SaveFile):
-        load()
-        mainmenu()
+        if not load():
+            load_backup = input("Your save seems to be malformed. Do you wish to load a backup? (y/n)")
+            match load_backup:
+                case "y":
+                    if not load(backup):
+                        print("Backup could not be loaded.")
+                        ignorefile = input("Ignore loaded file? (y/n)")
+                        if ignorefile == "y":
+                            Username = "?"
+                            mainmenu()
+                    else:
+                        mainmenu()
+
+        else:
+            mainmenu()
     else:
         register()
         mainmenu()
+
 
 start()
